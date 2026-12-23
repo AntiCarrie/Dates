@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dates">
+<meta name="theme-color" content="#030110">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Dates</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bg"></div>
+<nav id="tabs">
+  <button data-tab="fotos">Fotos</button>
+  <button data-tab="date">Date</button>
+  <button data-tab="essen">Essen</button>
+</nav>
+<main id="view"></main>
+<div id="overlay" hidden></div>
+<input id="file" type="file" accept="image/*" multiple hidden>
+<script src="store.js"></script>
+<script src="food.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
