@@ -1,5 +1,7 @@
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{background:#030110}
+*{touch-action:manipulation;box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:#030110;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none}
+input{-webkit-user-select:text;user-select:text}
 body{color:#fff;font:16px -apple-system,system-ui,sans-serif}
 #bg{position:fixed;left:0;right:0;top:-10vh;height:130vh;height:calc(100lvh + 25vh);z-index:-1;background:linear-gradient(#030110 0,#190a50 18%,#8a30b0 34%,#d982d8 50%,#8a30b0 66%,#1c0a55 82%,#030008);animation:hue 24s ease-in-out infinite alternate}
 @keyframes hue{from{filter:hue-rotate(-45deg)}to{filter:hue-rotate(55deg)}}
