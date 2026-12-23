@@ -31,6 +31,7 @@ function show(newTab, newScreen = 'home') {
 }
 async function render() {
   const mine = ++token;
+  if (!Store.loggedIn()) { view.replaceChildren(...loginForm()); return; }
   const nodes = tab === 'fotos' ? await (screen === 'all' ? allPhotos() : photoRing())
     : tab === 'date' ? await checklist('dates', 'Unsere Dates', 'Neue Date-Idee', 'Zufälliges Date wählen')
     : await food();
@@ -41,16 +42,43 @@ async function render() {
   urls = urls.filter(u => used.has(u) || (URL.revokeObjectURL(u), false));
 }
 
+/* ---------- Anmeldung ---------- */
+function loginForm() {
+  const email = el('input', { type: 'email', placeholder: 'E-Mail', autocomplete: 'username', required: true });
+  const password = el('input', { type: 'password', placeholder: 'Passwort', autocomplete: 'current-password', required: true });
+  const info = el('p', { className: 'hint' });
+  const go = el('button', { className: 'primary', textContent: 'Anmelden' });
+  const form = el('form', { className: 'login', onsubmit: async e => {
+    e.preventDefault();
+    go.disabled = true; info.textContent = 'Einen Moment …';
+    try {
+      await Store.login(email.value.trim(), password.value);
+      if (!await Store.isMember()) { Store.logout(); popup(el('h2', { textContent: 'Dieses Konto ist noch nicht freigeschaltet' }), btn('OK', 'primary', close)); return; }
+      info.textContent = 'Übertrage vorhandene Daten …';
+      await Store.migrate().catch(showError);
+      ringIds = null; show('fotos');
+    } catch (err) {
+      go.disabled = false;
+      info.textContent = err.status === 400 ? 'E-Mail oder Passwort stimmt nicht.' : 'Anmeldung nicht möglich. Internet prüfen. ' + err.message;
+    }
+  } }, email, password, go, info);
+  return [el('h1', { textContent: 'Anmelden' }), form];
+}
+
 /* ---------- Fotos ---------- */
+async function picture(img, id) {
+  try { img.src = url(await Store.image('thumb', id)); } catch (e) { img.alt = '?'; }
+}
 async function photoRing() {
-  const keys = await Store.keys('photos');
-  if (!ringIds) ringIds = shuffle(keys).slice(0, 12);
-  const photos = (await Promise.all(ringIds.map(id => Store.get('photos', id)))).filter(Boolean);
+  const keys = (await Store.all('photos')).map(p => p.id);
+  if (ringIds) ringIds = ringIds.filter(id => keys.includes(id));
+  if (!ringIds || ringIds.length < Math.min(12, keys.length)) ringIds = shuffle(keys).slice(0, 12);
   const orbit = el('div', { id: 'orbit' });
   for (let i = 0; i < 12; i++) {
     const a = i * Math.PI / 6;
-    const slot = el('div', { className: 'slot' },
-      photos[i] ? el('img', { src: url(photos[i].thumb), alt: '' }) : el('span'));
+    const img = ringIds[i] ? el('img', { alt: '' }) : el('span');
+    if (ringIds[i]) picture(img, ringIds[i]);
+    const slot = el('div', { className: 'slot' }, img);
     slot.style.left = 50 + 40 * Math.sin(a) + '%';
     slot.style.top = 50 - 40 * Math.cos(a) + '%';
     orbit.append(slot);
@@ -58,16 +86,24 @@ async function photoRing() {
   const center = btn('Alle Bilder', '', () => show('fotos', 'all'));
   center.id = 'center';
   return [el('div', { id: 'ring' }, orbit, center),
-    keys.length ? null : el('p', { className: 'hint', textContent: 'Noch keine Bilder. Tippe auf die Mitte und dann auf das Plus.' })].filter(Boolean);
+    keys.length ? null : el('p', { className: 'hint', textContent: 'Noch keine Bilder. Tippe auf die Mitte und dann auf das Plus.' }),
+    btn('Abmelden', 'quiet', () => Store.logout())].filter(Boolean);
 }
 async function allPhotos() {
-  const photos = (await Store.all('photos')).sort((a, b) => b.id.localeCompare(a.id));
-  const grid = el('div', { className: 'photos' },
-    ...photos.map(p => el('img', { src: url(p.thumb), alt: 'Foto', onclick: () => openPhoto(p) })));
+  const ids = (await Store.all('photos')).map(p => p.id).reverse();
+  // Vorschaubilder erst laden, wenn sie in die Naehe des Bildschirms kommen
+  const seen = new IntersectionObserver(list => list.forEach(x => {
+    if (x.isIntersecting) { seen.unobserve(x.target); picture(x.target, x.target.dataset.id); }
+  }), { rootMargin: '300px' });
+  const grid = el('div', { className: 'photos' }, ...ids.map(id => {
+    const img = el('img', { alt: '', onclick: () => openPhoto(id) });
+    img.dataset.id = id; seen.observe(img);
+    return img;
+  }));
   const add = btn('+', 'fab', () => file.click());
   add.setAttribute('aria-label', 'Bilder hinzufügen');
   return [btn('‹ Zurück', 'back', () => show('fotos')), el('h1', { textContent: 'Alle Bilder' }),
-    photos.length ? grid : el('p', { className: 'hint', textContent: 'Tippe auf das Plus, um Bilder hinzuzufügen.' }), add];
+    ids.length ? grid : el('p', { className: 'hint', textContent: 'Tippe auf das Plus, um Bilder hinzuzufügen.' }), add];
 }
 function scale(img, max) {
   const f = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
@@ -84,7 +120,7 @@ file.onchange = async () => {
     const u = URL.createObjectURL(files[i]);
     try {
       const img = new Image(); img.src = u; await img.decode();
-      await Store.put('photos', { id: Store.newId(), full: await scale(img, 1800), thumb: await scale(img, 360) });
+      await Store.addPhoto({ id: Store.newId(), full: await scale(img, 1800), thumb: await scale(img, 360) });
     } catch (e) { failed++; }
     URL.revokeObjectURL(u);
   }
@@ -93,14 +129,17 @@ file.onchange = async () => {
   await render();
   if (failed) popup(el('h2', { textContent: `${failed} Bild(er) konnten nicht gespeichert werden` }), btn('OK', 'primary', close));
 };
-function openPhoto(p) {
+async function openPhoto(id) {
+  popup(el('h2', { textContent: 'Lade …' }));
+  let blob;
+  try { blob = await Store.image('full', id); } catch (e) { close(); showError(e); return; }
   let sure = false;
   const del = btn('Löschen', 'quiet', async () => {
     if (!sure) { sure = true; del.textContent = 'Wirklich löschen?'; return; }
-    await Store.remove('photos', p.id);
+    await Store.remove('photos', id);
     ringIds = null; close(); render();
   });
-  popup(el('img', { src: url(p.full), alt: 'Foto' }), btn('Schließen', 'primary', close), del);
+  popup(el('img', { src: url(blob), alt: 'Foto' }), btn('Schließen', 'primary', close), del);
 }
 
 /* ---------- Popup ---------- */
@@ -108,6 +147,10 @@ function popup(...kids) {
   overlay.className = '';
   overlay.replaceChildren(el('div', { className: 'box' }, ...kids));
   overlay.hidden = false;
+}
+function showError(e) {
+  const text = e instanceof TypeError ? 'Keine Verbindung. Bitte Internet prüfen.' : e.message;
+  popup(el('p', { textContent: 'Das hat nicht geklappt' }), el('p', { className: 'hint', textContent: text }), btn('OK', 'primary', close));
 }
 function close() { overlay.hidden = true; overlay.replaceChildren(); }
 function result(label, draw) {
@@ -118,7 +161,7 @@ function result(label, draw) {
 
 /* ---------- Listen (Dates und Wunschgerichte) ---------- */
 async function checklist(store, title, placeholder, randomLabel) {
-  const items = (await Store.all(store)).sort((a, b) => a.done - b.done || a.id.localeCompare(b.id));
+  const items = [...await Store.all(store)].sort((a, b) => a.done - b.done || a.id.localeCompare(b.id));
   const add = () => {
     const input = el('input', { placeholder, maxLength: 120, enterKeyHint: 'done' });
     const save = async e => {
@@ -179,9 +222,11 @@ async function food() {
 
 /* ---------- Start ---------- */
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
-// Jedes Mal, wenn die App wieder geoeffnet wird: neue Bilder
+window.addEventListener('unhandledrejection', e => showError(e.reason));
+Store.onLogout = () => { ringIds = null; close(); render(); };
+// Jedes Mal beim Oeffnen: neue Bilder und aktueller Stand der Listen
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { ringIds = null; if (tab === 'fotos' && screen === 'home') render(); }
+  if (document.visibilityState === 'visible' && overlay.hidden && Store.loggedIn()) { ringIds = null; render(); }
 });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

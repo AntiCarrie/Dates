@@ -44,3 +44,5 @@ h1{font-size:24px;margin-bottom:16px}
 .quiet{display:block;width:100%;padding:14px;opacity:.85;margin-top:6px}
 .top{justify-content:flex-start!important;padding-top:18vh!important}
 @media (prefers-reduced-motion:reduce){#bg,#orbit,.slot img,.slot span{animation:none}}
+.login input{width:100%;padding:15px;border-radius:14px;background:rgba(20,6,58,.72);margin-bottom:12px;outline:none}
+.photos img{background:rgba(255,255,255,.14)}
