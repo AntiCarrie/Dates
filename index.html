@@ -15,12 +15,19 @@
 </head>
 <body>
 <div id="bg"></div>
+<div id="fall" aria-hidden="true"></div>
+<div id="app">
+<header>
+<button id="me" type="button" aria-label="Profil und Einstellungen"></button>
 <nav id="tabs">
   <button data-tab="fotos">Fotos</button>
   <button data-tab="date">Date</button>
   <button data-tab="essen">Essen</button>
 </nav>
+</header>
 <main id="view"></main>
+</div>
+<div id="menu" hidden></div>
 <div id="overlay" hidden></div>
 <input id="file" type="file" accept="image/*" multiple hidden>
 <script src="store.js"></script>
