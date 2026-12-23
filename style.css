@@ -1,9 +1,9 @@
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{background:#030110}
 body{color:#fff;font:16px -apple-system,system-ui,sans-serif}
-#bg{position:fixed;inset:-5vh 0;z-index:-1;background:linear-gradient(#030110 0,#190a50 18%,#8a30b0 34%,#d982d8 50%,#8a30b0 66%,#1c0a55 82%,#030008);animation:hue 24s ease-in-out infinite alternate}
+#bg{position:fixed;left:0;right:0;top:-10vh;height:130vh;height:calc(100lvh + 25vh);z-index:-1;background:linear-gradient(#030110 0,#190a50 18%,#8a30b0 34%,#d982d8 50%,#8a30b0 66%,#1c0a55 82%,#030008);animation:hue 24s ease-in-out infinite alternate}
 @keyframes hue{from{filter:hue-rotate(-45deg)}to{filter:hue-rotate(55deg)}}
-body{padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 110px);max-width:520px;margin:0 auto}
+body{padding:calc(env(safe-area-inset-top) + 44px) 18px calc(env(safe-area-inset-bottom) + 110px);max-width:520px;margin:0 auto}
 button,input{font:inherit;color:inherit;border:0}
 button{background:none;cursor:pointer;touch-action:manipulation}
 #tabs{display:flex;gap:10px;margin-bottom:22px}
